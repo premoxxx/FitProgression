@@ -260,32 +260,41 @@ private fun FitProgressionApp(timer: TimerUi) {
                         }
                     }
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { screen = "PROGRAM" },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)),
-                        shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF9BE15D))
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.exercise_kb_deadlift),
-                                contentDescription = null,
-                                modifier = Modifier.size(58.dp).background(Color(0xFF10151D), RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop
+                    routines.forEachIndexed { index, item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                routineIndex = index
+                                prefs.edit().putInt("routine", index).apply()
+                                screen = "PROGRAM"
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                if (index == routineIndex) 1.5.dp else 0.5.dp,
+                                if (index == routineIndex) Color(0xFF9BE15D) else Color(0xFF35404A)
                             )
-                            Column(Modifier.weight(1f)) {
-                                Text(if (cz) routine.cz else routine.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(
-                                    if (cz) "3 cviky · 3 série · ${level.base} opakování" else "3 exercises · 3 sets · ${level.base} reps",
-                                    color = Color.LightGray,
-                                    fontSize = 10.sp
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(item.exercises.first().image),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(62.dp).background(Color(0xFF10151D), RoundedCornerShape(10.dp)),
+                                    contentScale = ContentScale.Crop
                                 )
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (cz) item.cz else item.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(
+                                        if (cz) "${item.exercises.size} cviky · 3 série · ${level.base} opakování" else "${item.exercises.size} exercises · 3 sets · ${level.base} reps",
+                                        color = Color.LightGray,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                Text("›", color = Color(0xFF9BE15D), fontSize = 25.sp)
                             }
-                            Text("›", color = Color.White, fontSize = 25.sp)
                         }
                     }
 
@@ -294,21 +303,62 @@ private fun FitProgressionApp(timer: TimerUi) {
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)),
                         shape = RoundedCornerShape(15.dp)
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("🏆", fontSize = 27.sp)
-                            Column(Modifier.weight(1f)) {
-                                Text(if (cz) "Tvůj pokrok" else "Your progress", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(
-                                    if (cz) "$completedWorkouts tréninků · ${completedWorkouts * 15} min" else "$completedWorkouts workouts · ${completedWorkouts * 15} min",
-                                    color = Color.LightGray,
-                                    fontSize = 10.sp
-                                )
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("🏆", fontSize = 25.sp)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (cz) "Tvůj pokrok" else "Your progress", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(if (cz) "$completedWorkouts dokončených tréninků" else "$completedWorkouts completed workouts", color = Color.LightGray, fontSize = 10.sp)
+                                }
+                                Text("${completedWorkouts * 15} min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
-                            Text("▰▰▰", color = Color(0xFF9BE15D), fontSize = 17.sp)
+                            val nextLevelAt = when {
+                                completedWorkouts < 6 -> 6
+                                completedWorkouts < 15 -> 15
+                                else -> 15
+                            }
+                            val currentStageStart = if (completedWorkouts < 6) 0 else 6
+                            val progress = if (completedWorkouts >= 15) 1f else ((completedWorkouts - currentStageStart).coerceAtLeast(0).toFloat() / (nextLevelAt - currentStageStart).coerceAtLeast(1)).coerceIn(0f, 1f)
+                            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF9BE15D), trackColor = Color(0xFF35404A))
+                            Text(
+                                when {
+                                    completedWorkouts < 6 -> if (cz) "Začátečník · ještě ${6 - completedWorkouts} tréninků do středně pokročilé úrovně" else "Beginner · ${6 - completedWorkouts} workouts to Intermediate"
+                                    completedWorkouts < 15 -> if (cz) "Středně pokročilý · ještě ${15 - completedWorkouts} tréninků do pokročilé úrovně" else "Intermediate · ${15 - completedWorkouts} workouts to Advanced"
+                                    else -> if (cz) "Pokročilá úroveň dosažena!" else "Advanced level unlocked!"
+                                },
+                                color = Color.LightGray,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                    Text(if (cz) "Tréninkový kalendář" else "Workout calendar", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    val today = java.time.LocalDate.now()
+                    val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+                    val savedDates = prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)), shape = RoundedCornerShape(15.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            (0..6).forEach { dayOffset ->
+                                val date = monday.plusDays(dayOffset.toLong())
+                                val isDone = date.toString() in savedDates
+                                val isToday = date == today
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(
+                                        if (cz) listOf("PO", "ÚT", "ST", "ČT", "PÁ", "SO", "NE")[dayOffset] else listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")[dayOffset],
+                                        color = Color.LightGray, fontSize = 9.sp
+                                    )
+                                    Box(
+                                        Modifier.size(32.dp).background(
+                                            when { isDone -> Color(0xFF9BE15D); isToday -> Color(0xFF354A2B); else -> Color(0xFF28313A) },
+                                            RoundedCornerShape(50)
+                                        ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("${date.dayOfMonth}", color = if (isDone) Color.Black else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (isDone) Text("✓", color = Color(0xFF9BE15D), fontSize = 10.sp) else Spacer(Modifier.height(10.dp))
+                                }
+                            }
                         }
                     }
                     Text(
@@ -482,7 +532,9 @@ private fun FitProgressionApp(timer: TimerUi) {
                     Text("${if (cz) "Celkový čas" else "Total time"}: ${formatTime(timer.totalSeconds)}", color = Color.LightGray, modifier = Modifier.align(Alignment.CenterHorizontally))
                     Button(onClick = {
                         completedWorkouts++
-                        prefs.edit().putInt("completed", completedWorkouts).apply()
+                        val dateSet = (prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()).toMutableSet()
+                        dateSet.add(java.time.LocalDate.now().toString())
+                        prefs.edit().putInt("completed", completedWorkouts).putStringSet("workout_dates", dateSet).apply()
                         val key = "progress_${level.name}_${routineIndex}"
                         prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
                         context.startService(Intent(context, WorkoutTimerService::class.java).setAction(WorkoutTimerService.ACTION_STOP))
