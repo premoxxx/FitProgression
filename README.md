@@ -4,7 +4,10 @@ Kotlin + Jetpack Compose workout timer and progression app.
 
 ## Included
 - Czech / English UI.
-- Five full-body routines, three exercises per routine.
+- Five selectable full-body routines arranged as a five-day weekly plan, three exercises per routine.
+- Beginner / Intermediate / Advanced selector on the home screen.
+- Weekly completion marks and progression: rep targets rise across the five training days; completing all five increases the next cycle.
+- Two recovery days (weekend) are reserved for rest.
 - Beginner / Intermediate / Advanced starting reps (8 / 10 / 12).
 - Three sets per exercise.
 - Adjustable rep tempo (1–4 seconds; default 2 seconds).
