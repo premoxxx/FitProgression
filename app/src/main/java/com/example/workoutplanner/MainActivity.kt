@@ -13,7 +13,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -95,11 +99,12 @@ private fun FitProgressionApp(timer: TimerUi) {
     var tempo by rememberSaveable { mutableIntStateOf(prefs.getInt("tempo", 2).coerceIn(1, 4)) }
     var restSeconds by rememberSaveable { mutableIntStateOf(prefs.getInt("rest", 30).coerceIn(5, 180)) }
     var screen by rememberSaveable { mutableStateOf("HOME") }
+    var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
 
     val routines = remember {
         listOf(
-            Routine("Základní celé tělo", "Full Body Basics", listOf(
+            Routine("Základní fitness", "Basic Fitness", listOf(
                 Exercise(R.drawable.exercise_squat, "Dřep", "Squat"),
                 Exercise(R.drawable.exercise_pushup, "Klik", "Push-up"),
                 Exercise(R.drawable.exercise_kb_deadlift, "Mrtvý tah s kettlebellem", "Kettlebell Deadlift")
@@ -147,65 +152,60 @@ private fun FitProgressionApp(timer: TimerUi) {
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
-                Modifier.fillMaxSize().padding(18.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("FIT PROGRESSION", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                        Text(if (cz) "SILNĚJŠÍ KAŽDÝ TRÉNINK" else "STRONGER EVERY WORKOUT", fontSize = 10.sp, color = Color.LightGray)
-                    }
-                    Row {
-                        TextButton(onClick = { languageCode = "CZ"; prefs.edit().putString("language", "CZ").apply() }) { Text("CZ", color = if (cz) MaterialTheme.colorScheme.primary else Color.Gray) }
-                        TextButton(onClick = { languageCode = "EN"; prefs.edit().putString("language", "EN").apply() }) { Text("EN", color = if (!cz) MaterialTheme.colorScheme.primary else Color.Gray) }
+                if (screen != "HOME") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("FIT PROGRESSION", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                            Text(if (cz) "SILNĚJŠÍ KAŽDÝ TRÉNINK" else "STRONGER EVERY WORKOUT", fontSize = 10.sp, color = Color.LightGray)
+                        }
+                        Row {
+                            TextButton(onClick = { languageCode = "CZ"; prefs.edit().putString("language", "CZ").apply() }) { Text("CZ", color = if (cz) MaterialTheme.colorScheme.primary else Color.Gray) }
+                            TextButton(onClick = { languageCode = "EN"; prefs.edit().putString("language", "EN").apply() }) { Text("EN", color = if (!cz) MaterialTheme.colorScheme.primary else Color.Gray) }
+                        }
                     }
                 }
 
-                if (!activeWorkout && timer.stage != "DONE") {
-                    Text(if (cz) "ÚROVEŇ" else "LEVEL", color = Color.LightGray, fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Level.entries.forEach { item ->
-                            FilterChip(
-                                selected = level == item,
-                                onClick = { levelName = item.name; prefs.edit().putString("level", item.name).apply() },
-                                label = { Text(if (cz) item.cz else item.en, fontSize = 10.sp) }
+                if (!activeWorkout && timer.stage != "DONE" && screen == "HOME") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().height(270.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF05080B))
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            Image(
+                                painter = painterResource(R.drawable.hero_fitness),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
-                        }
-                    }
-                    Text(if (cz) "PROGRAM" else "PROGRAM", color = Color.LightGray, fontSize = 12.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        routines.forEachIndexed { index, item ->
-                            FilterChip(
-                                selected = routineIndex == index,
-                                onClick = { routineIndex = index; prefs.edit().putInt("routine", index).apply() },
-                                label = { Text("${index + 1}. ${if (cz) item.cz else item.en}", fontSize = 12.sp) },
-                                modifier = Modifier.fillMaxWidth()
+                            Box(
+                                Modifier.fillMaxSize().background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        0f to Color(0x08000000),
+                                        0.48f to Color(0x18000000),
+                                        1f to Color(0xF0000000)
+                                    )
+                                )
                             )
+                            Column(
+                                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp)
+                            ) {
+                                Text("FIT", fontSize = 38.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, color = Color.White, letterSpacing = 2.sp)
+                                Text("PROGRESSION", fontSize = 27.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black, color = Color(0xFF9BE15D), letterSpacing = 0.2.sp)
+                                Text(
+                                    if (cz) "Trénink, který tě posouvá dál" else "Training that moves you forward",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(top = 5.dp)
+                                )
+                            }
                         }
                     }
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (cz) "NASTAVENÍ ČASOVAČE" else "TIMER SETTINGS", fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (cz) "Tempo opakování" else "Rep tempo")
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { tempo = (tempo - 1).coerceAtLeast(1); prefs.edit().putInt("tempo", tempo).apply() }) { Text("−") }
-                                    Text("$tempo s", fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = { tempo = (tempo + 1).coerceAtMost(4); prefs.edit().putInt("tempo", tempo).apply() }) { Text("+") }
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (cz) "Pauza" else "Rest")
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { restSeconds = (restSeconds - 5).coerceAtLeast(5); prefs.edit().putInt("rest", restSeconds).apply() }) { Text("−") }
-                                    Text("$restSeconds s", fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = { restSeconds = (restSeconds + 5).coerceAtMost(180); prefs.edit().putInt("rest", restSeconds).apply() }) { Text("+") }
-                                }
-                            }
-                            Text(if (cz) "3 cviky · 3 série · ${level.base} opakování na sérii" else "3 exercises · 3 sets · ${level.base} reps per set", color = Color.LightGray, fontSize = 12.sp)
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
+
                     Button(
                         onClick = {
                             val intent = Intent(context, WorkoutTimerService::class.java).apply {
@@ -219,9 +219,262 @@ private fun FitProgressionApp(timer: TimerUi) {
                             ContextCompat.startForegroundService(context, intent)
                             screen = "WORKOUT"
                         },
-                        modifier = Modifier.fillMaxWidth().height(56.dp)
-                    ) { Text(if (cz) "START TRÉNINKU" else "START WORKOUT", fontWeight = FontWeight.Bold) }
-                    Text("${completedWorkouts} ${if (cz) "dokončených tréninků" else "workouts completed"}", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9BEA24)),
+                        shape = RoundedCornerShape(15.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp)
+                    ) {
+                        Text("▶", color = Color(0xFF10170B), fontSize = 18.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (cz) "Spustit trénink" else "Start workout", color = Color(0xFF10170B), fontWeight = FontWeight.Black, fontSize = 16.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("›", color = Color(0xFF10170B), fontSize = 27.sp)
+                    }
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        listOf(
+                            Triple("▥", if (cz) "Statistiky" else "Stats", "STATS"),
+                            Triple("⚙", if (cz) "Nastavení" else "Settings", "SETTINGS"),
+                            Triple("ⓘ", if (cz) "Info" else "Info", "INFO")
+                        ).forEach { item ->
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { screen = item.third },
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(item.first, color = Color(0xFF9BE15D), fontSize = 21.sp)
+                                    Text(item.second, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (cz) "Vyber program" else "Choose a program", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        TextButton(onClick = { screen = "PROGRAM" }, contentPadding = PaddingValues(0.dp)) {
+                            Text(if (cz) "Zobrazit vše ›" else "See all ›", color = Color(0xFF9BE15D), fontSize = 11.sp)
+                        }
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { screen = "PROGRAM" },
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF9BE15D))
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.exercise_kb_deadlift),
+                                contentDescription = null,
+                                modifier = Modifier.size(58.dp).background(Color(0xFF10151D), RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(if (cz) routine.cz else routine.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(
+                                    if (cz) "3 cviky · 3 série · ${level.base} opakování" else "3 exercises · 3 sets · ${level.base} reps",
+                                    color = Color.LightGray,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Text("›", color = Color.White, fontSize = 25.sp)
+                        }
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("🏆", fontSize = 27.sp)
+                            Column(Modifier.weight(1f)) {
+                                Text(if (cz) "Tvůj pokrok" else "Your progress", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    if (cz) "$completedWorkouts tréninků · ${completedWorkouts * 15} min" else "$completedWorkouts workouts · ${completedWorkouts * 15} min",
+                                    color = Color.LightGray,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Text("▰▰▰", color = Color(0xFF9BE15D), fontSize = 17.sp)
+                        }
+                    }
+                    Text(
+                        if (cz) "Úroveň: ${level.cz}" else "Level: ${level.en}",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable { screen = "SETTINGS" }
+                    )
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "PROGRAM") {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(onClick = { screen = "HOME" }) {
+                            Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D))
+                        }
+                        Text(if (cz) "PROGRAM" else "PROGRAM", color = Color.LightGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { screen = "HOME" }) { Text("♡", color = Color.White, fontSize = 19.sp) }
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.exercise_goblet_squat),
+                                contentDescription = null,
+                                modifier = Modifier.size(66.dp).background(Color(0xFF10151D), RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Column {
+                                Text(if (cz) routine.cz else routine.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    if (cz) "3 cviky · 3 série · ${level.base} opakování" else "3 exercises · 3 sets · ${level.base} reps",
+                                    color = Color.LightGray,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                    Text(if (cz) "Seznam cviků" else "Exercise list", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    routine.exercises.forEachIndexed { index, exercise ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selectedExerciseIndex = index; screen = "EXERCISE" },
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)),
+                            shape = RoundedCornerShape(15.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(22.dp).background(Color(0xFF9BE15D), RoundedCornerShape(50)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("${index + 1}", color = Color(0xFF15200D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Image(
+                                    painter = painterResource(exercise.image),
+                                    contentDescription = if (cz) exercise.cz else exercise.en,
+                                    modifier = Modifier.size(width = 88.dp, height = 66.dp).background(Color(0xFF10151D), RoundedCornerShape(9.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (cz) exercise.cz else exercise.en, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${level.base} ${if (cz) "opakování" else "reps"}",
+                                        color = Color.LightGray,
+                                        fontSize = 10.sp
+                                    )
+                                    Text("${tempo} s ${if (cz) "tempo" else "tempo"}", color = Color.LightGray, fontSize = 9.sp)
+                                }
+                                Text("›", color = Color.White, fontSize = 22.sp)
+                            }
+                        }
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF202A1B)),
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
+                        Text(
+                            if (cz) "💡 Tip\nUdržuj správnou techniku a dodržuj tempo." else "💡 Tip\nKeep good form and follow the tempo.",
+                            color = Color(0xFFB8E88C),
+                            fontSize = 11.sp,
+                            modifier = Modifier.fillMaxWidth().padding(13.dp)
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val intent = Intent(context, WorkoutTimerService::class.java).apply {
+                                action = WorkoutTimerService.ACTION_START
+                                putExtra(WorkoutTimerService.EXTRA_REPS, reps)
+                                putExtra(WorkoutTimerService.EXTRA_TEMPO, tempo)
+                                putExtra(WorkoutTimerService.EXTRA_REST, restSeconds)
+                                putExtra(WorkoutTimerService.EXTRA_ROUTINE, routineIndex)
+                                putExtra(WorkoutTimerService.EXTRA_LEVEL, level.name)
+                            }
+                            ContextCompat.startForegroundService(context, intent)
+                            screen = "WORKOUT"
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9BE15D))
+                    ) { Text(if (cz) "SPUSTIT TRÉNINK" else "START WORKOUT", color = Color(0xFF10170B), fontWeight = FontWeight.Bold) }
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "EXERCISE") {
+                    val exercise = routine.exercises[selectedExerciseIndex.coerceIn(0, 2)]
+                    TextButton(onClick = { screen = "PROGRAM" }) { Text("‹  ${if (cz) "Zpět na program" else "Back to program"}", color = Color(0xFF9BE15D)) }
+                    Image(
+                        painter = painterResource(exercise.image),
+                        contentDescription = if (cz) exercise.cz else exercise.en,
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Text(if (cz) exercise.cz else exercise.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text("${reps} ${if (cz) "opakování" else "reps"} · 3 ${if (cz) "série" else "sets"} · ${tempo}s", color = Color(0xFF9BE15D))
+                    Button(onClick = { screen = "PROGRAM" }, modifier = Modifier.fillMaxWidth()) { Text(if (cz) "ZPĚT NA CVIKY" else "BACK TO EXERCISES") }
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "SETTINGS") {
+                    TextButton(onClick = { screen = "HOME" }) { Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D)) }
+                    Text(if (cz) "Nastavení" else "Settings", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text(if (cz) "Jazyk" else "Language", color = Color.LightGray)
+                    Row {
+                        FilterChip(selected = cz, onClick = { languageCode = "CZ"; prefs.edit().putString("language", "CZ").apply() }, label = { Text("Čeština") })
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(selected = !cz, onClick = { languageCode = "EN"; prefs.edit().putString("language", "EN").apply() }, label = { Text("English") })
+                    }
+                    Text(if (cz) "Úroveň obtížnosti" else "Difficulty", color = Color.LightGray)
+                    Level.entries.forEach { item ->
+                        FilterChip(
+                            selected = level == item,
+                            onClick = { levelName = item.name; prefs.edit().putString("level", item.name).apply() },
+                            label = { Text(if (cz) item.cz else item.en) }
+                        )
+                    }
+                    Text(if (cz) "Tempo opakování" else "Rep tempo", color = Color.LightGray)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { tempo = (tempo - 1).coerceAtLeast(1); prefs.edit().putInt("tempo", tempo).apply() }) { Text("−") }
+                        Text("$tempo s")
+                        TextButton(onClick = { tempo = (tempo + 1).coerceAtMost(4); prefs.edit().putInt("tempo", tempo).apply() }) { Text("+") }
+                    }
+                    Text(if (cz) "Pauza mezi sériemi" else "Rest between sets", color = Color.LightGray)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { restSeconds = (restSeconds - 5).coerceAtLeast(5); prefs.edit().putInt("rest", restSeconds).apply() }) { Text("−") }
+                        Text("$restSeconds s")
+                        TextButton(onClick = { restSeconds = (restSeconds + 5).coerceAtMost(180); prefs.edit().putInt("rest", restSeconds).apply() }) { Text("+") }
+                    }
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "STATS") {
+                    TextButton(onClick = { screen = "HOME" }) { Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D)) }
+                    Text(if (cz) "Statistiky" else "Statistics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text("$completedWorkouts", color = Color(0xFF9BE15D), fontWeight = FontWeight.Black, fontSize = 48.sp)
+                    Text(if (cz) "Dokončených tréninků" else "Completed workouts", color = Color.LightGray)
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "INFO") {
+                    TextButton(onClick = { screen = "HOME" }) { Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D)) }
+                    Text("FIT PROGRESSION", color = Color(0xFF9BE15D), fontWeight = FontWeight.Black, fontSize = 22.sp)
+                    Text(if (cz) "Trénink, který tě posouvá dál. Vyber program, úroveň a postupuj krok za krokem." else "Training that moves you forward. Choose a program, select your level and progress step by step.", color = Color.LightGray)
+
                 } else if (timer.stage == "DONE") {
                     Spacer(Modifier.weight(1f))
                     Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 64.sp, modifier = Modifier.align(Alignment.CenterHorizontally))

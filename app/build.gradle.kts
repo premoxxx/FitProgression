@@ -12,9 +12,10 @@ android {
         applicationId = "com.example.fitprogression"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "4.0"
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -23,6 +24,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
     buildFeatures { compose = true }
 }
 
