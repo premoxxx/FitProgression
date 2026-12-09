@@ -98,6 +98,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     var tempo by rememberSaveable { mutableIntStateOf(prefs.getInt("tempo", 2).coerceIn(1, 4)) }
     var restSeconds by rememberSaveable { mutableIntStateOf(prefs.getInt("rest", 30).coerceIn(5, 180)) }
     var screen by rememberSaveable { mutableStateOf("HOME") }
+    var showWeekReview by rememberSaveable { mutableStateOf(false) }
     var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
     val trainingWeek = completedWorkouts / 5 + 1
@@ -521,7 +522,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                     }
                     Text(if (cz) "Automatická progrese" else "Automatic progression", color = Color.LightGray)
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A1B))) {
-                        Text(if (cz) "Úroveň se mění automaticky po každých 5 dokončených trénincích: začátečník → středně pokročilý → pokročilý. Opakování rostou každý týden; každý 4. týden je lehčí." else "Level changes automatically after every 5 completed workouts: Beginner → Intermediate → Advanced. Reps increase weekly; every 4th week is lighter.", color = Color(0xFFB8E88C), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
+                        Text(if (cz) "Po každých 5 dokončených trénincích se uzavře týden. Opakování se upraví podle plánu; obtížnost zvýšíš pouze tehdy, když sám chceš. Každý 4. týden je lehčí." else "A week closes after 5 completed workouts. Reps follow the plan; increase difficulty only when you choose. Every 4th week is lighter.", color = Color(0xFFB8E88C), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
                     }
                     Text(if (cz) "Tempo opakování" else "Rep tempo", color = Color.LightGray)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -576,7 +577,10 @@ private fun FitProgressionApp(timer: TimerUi) {
                         log.add("${System.currentTimeMillis()}|$routineIndex|${level.name}|$reps|${timer.totalSeconds}")
                         val secondsTotal = prefs.getInt("total_seconds", 0) + timer.totalSeconds
                         prefs.edit().putInt("completed", completedWorkouts).putStringSet("workout_dates", dateSet).putStringSet("session_log", log).putInt("total_seconds", secondsTotal).apply()
+                        val finishedWeek = completedWorkouts % 5 == 0
                         context.startService(Intent(context, WorkoutTimerService::class.java).setAction(WorkoutTimerService.ACTION_STOP))
+                        screen = "HOME"
+                        if (finishedWeek) showWeekReview = true
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (cz) "ULOŽIT A ZPĚT" else "SAVE & HOME") }
                     Spacer(Modifier.weight(1f))
                 } else {
@@ -629,6 +633,35 @@ private fun FitProgressionApp(timer: TimerUi) {
                         ) { Text(if (cz) "UKONČIT" else "STOP") }
                     }
                 }
+            }
+            if (showWeekReview) {
+                val nextLevel = when (level) {
+                    Level.BEGINNER -> Level.INTERMEDIATE
+                    Level.INTERMEDIATE -> Level.ADVANCED
+                    Level.ADVANCED -> Level.ADVANCED
+                }
+                AlertDialog(
+                    onDismissRequest = { showWeekReview = false },
+                    containerColor = Color(0xFF1B2430),
+                    title = { Text(if (cz) "TÝDEN DOKONČEN! 🏆" else "WEEK COMPLETE! 🏆", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (cz) "Dokončil jsi 5 tréninků. Skvělá práce!" else "You completed 5 workouts. Great work!", color = Color.White)
+                            Text(if (cz) "Chceš pokračovat na stejné úrovni (" + level.cz + "), nebo přejít na " + nextLevel.cz + "?" else "Keep the same level (" + level.en + ") or move to " + nextLevel.en + "?", color = Color.LightGray)
+                            Text(if (cz) "Opakování pro další týden se upraví podle plánu. Můžeš také kdykoliv zvolit jiný program." else "Reps for the next week follow your plan. You can also choose another program anytime.", color = Color(0xFFB8E88C), fontSize = 12.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            levelName = nextLevel.name
+                            prefs.edit().putString("level", nextLevel.name).apply()
+                            showWeekReview = false
+                        }) { Text(if (cz) "ZVÝŠIT ÚROVEŇ" else "LEVEL UP", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showWeekReview = false }) { Text(if (cz) "POKRAČOVAT STEJNĚ" else "KEEP CURRENT LEVEL", color = Color.White) }
+                    }
+                )
             }
         }
     }
