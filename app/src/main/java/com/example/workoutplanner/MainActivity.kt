@@ -103,7 +103,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     val trainingWeek = completedWorkouts / 5 + 1
     val autoLevel = when { trainingWeek == 1 -> Level.BEGINNER; trainingWeek == 2 -> Level.INTERMEDIATE; else -> Level.ADVANCED }
     val level = autoLevel
-    val plannedReps = (8 + (trainingWeek - 1) * 2 - if (trainingWeek % 4 == 0) 2 else 0).coerceIn(8, 30)
+    val plannedReps = (8 + (trainingWeek - 1) * 2 - if (trainingWeek % 4 == 0) 4 else 0).coerceIn(8, 30)
     val workoutDates = prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()
     val sessionLog = prefs.getStringSet("session_log", emptySet()) ?: emptySet()
     val totalWorkoutSeconds = prefs.getInt("total_seconds", 0)
