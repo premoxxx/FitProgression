@@ -398,6 +398,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                     }
                     val currentStreak = run {
                         var cursor = java.time.LocalDate.now()
+                        if (cursor.toString() !in savedDates) cursor = cursor.minusDays(1)
                         var count = 0
                         while (cursor.toString() in savedDates) {
                             count++
@@ -445,7 +446,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(if (cz) "TVÉ MILNÍKY" else "YOUR ACHIEVEMENTS", color = Color(0xFFB8E88C), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf(5, 10, 25, 50).forEach { goal ->
+                                listOf(5, 10, 25, 50, 100).forEach { goal ->
                                     val unlocked = completedWorkouts >= goal
                                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(if (unlocked) "🏆" else "🔒", fontSize = 20.sp)
@@ -631,6 +632,11 @@ private fun FitProgressionApp(timer: TimerUi) {
                         }
                     }
                     Text(if (cz) "Průměrná náročnost: ${if (averageEffort == 0f) "zatím bez hodnocení" else String.format("%.1f / 5", averageEffort)}" else "Average effort: ${if (averageEffort == 0f) "not rated yet" else String.format("%.1f / 5", averageEffort)}", color = Color.LightGray, fontSize = 11.sp)
+                    if (averageEffort >= 4f) {
+                        Text(if (cz) "⚠️ Tréninky jsou dlouhodobě náročné. Dopřej si regeneraci a nezvyšuj zatím obtížnost." else "⚠️ Workouts have been demanding. Prioritize recovery and hold difficulty for now.", color = Color(0xFFFFC45C), fontSize = 10.sp)
+                    } else if (averageEffort > 0f) {
+                        Text(if (cz) "Zátěž vypadá zvládnutelně. Zvyšuj obtížnost jen při dobré technice a dostatečné regeneraci." else "Your workload looks manageable. Increase difficulty only with good form and enough recovery.", color = Color(0xFFB8E88C), fontSize = 10.sp)
+                    }
                     Text(if (cz) "Aktuální úroveň: ${level.cz}" else "Current level: ${level.en}", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(if (cz) "Týden $trainingWeek · cíl $reps opakování" else "Week $trainingWeek · target $reps reps", color = Color.LightGray, fontSize = 12.sp)
                     LinearProgressIndicator(progress = { (completedWorkouts % 5) / 5f }, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF9BE15D), trackColor = Color(0xFF35404A))
