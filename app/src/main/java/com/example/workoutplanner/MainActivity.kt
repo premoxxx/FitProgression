@@ -94,7 +94,6 @@ private fun FitProgressionApp(timer: TimerUi) {
     var languageCode by rememberSaveable { mutableStateOf(prefs.getString("language", "CZ") ?: "CZ") }
     val cz = languageCode == "CZ"
     var levelName by rememberSaveable { mutableStateOf(prefs.getString("level", "BEGINNER") ?: "BEGINNER") }
-    val level = autoLevel
     var routineIndex by rememberSaveable { mutableIntStateOf(prefs.getInt("routine", 0).coerceIn(0, 4)) }
     var tempo by rememberSaveable { mutableIntStateOf(prefs.getInt("tempo", 2).coerceIn(1, 4)) }
     var restSeconds by rememberSaveable { mutableIntStateOf(prefs.getInt("rest", 30).coerceIn(5, 180)) }
@@ -103,6 +102,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
     val trainingWeek = completedWorkouts / 5 + 1
     val autoLevel = when { trainingWeek == 1 -> Level.BEGINNER; trainingWeek == 2 -> Level.INTERMEDIATE; else -> Level.ADVANCED }
+    val level = autoLevel
     val plannedReps = (8 + (trainingWeek - 1) * 2 - if (trainingWeek % 4 == 0) 2 else 0).coerceIn(8, 30)
     val workoutDates = prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()
     val sessionLog = prefs.getStringSet("session_log", emptySet()) ?: emptySet()
