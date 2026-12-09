@@ -101,9 +101,11 @@ private fun FitProgressionApp(timer: TimerUi) {
     var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
     val trainingWeek = completedWorkouts / 5 + 1
-    val autoLevel = when { trainingWeek == 1 -> Level.BEGINNER; trainingWeek == 2 -> Level.INTERMEDIATE; else -> Level.ADVANCED }
-    val level = autoLevel
-    val plannedReps = (8 + (trainingWeek - 1) * 2 - if (trainingWeek % 4 == 0) 4 else 0).coerceIn(8, 30)
+    val trainingDay = completedWorkouts % 5
+    val level = runCatching { Level.valueOf(levelName) }.getOrDefault(Level.BEGINNER)
+    val dayPattern = listOf(8, 9, 10, 9, 11)
+    val deload = trainingWeek % 4 == 0
+    val plannedReps = (level.base + dayPattern[trainingDay] - 8 + (trainingWeek - 1) - if (deload) 3 else 0).coerceIn(6, 30)
     val workoutDates = prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()
     val sessionLog = prefs.getStringSet("session_log", emptySet()) ?: emptySet()
     val totalWorkoutSeconds = prefs.getInt("total_seconds", 0)
@@ -317,6 +319,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                                 Column(Modifier.weight(1f)) {
                                     Text(if (cz) "Tvůj pokrok" else "Your progress", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text(if (cz) "$completedWorkouts dokončených tréninků" else "$completedWorkouts completed workouts", color = Color.LightGray, fontSize = 10.sp)
+                                    Text(if (cz) "🔥 ${completedWorkouts / 5} dokončených týdnů · pokračuj dál!" else "🔥 ${completedWorkouts / 5} weeks completed · keep going!", color = Color(0xFFB8E88C), fontSize = 10.sp)
                                 }
                                 Text("${totalWorkoutSeconds / 3600} h ${(totalWorkoutSeconds % 3600) / 60} min", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
@@ -325,6 +328,30 @@ private fun FitProgressionApp(timer: TimerUi) {
                             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Color(0xFF9BE15D), trackColor = Color(0xFF35404A))
                             Text(if (cz) "Týden $trainingWeek · ${level.cz} · $reps opakování na cvik" else "Week $trainingWeek · ${level.en} · $reps reps per exercise", color = Color.LightGray, fontSize = 10.sp)
                             Text(if (cz) "Do dalšího týdne: ${5 - phaseProgress} tréninků. Po každém dokončeném týdnu se zvýší počet opakování." else "Next week in ${5 - phaseProgress} workouts. Reps increase after each completed training week.", color = Color(0xFFB8E88C), fontSize = 10.sp)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A1B)), shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (cz) "TÝDENNÍ PLÁN · TÝDEN $trainingWeek" else "WEEKLY PLAN · WEEK $trainingWeek", color = Color(0xFFB8E88C), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(if (cz) "Stejný program každý tréninkový den. Dnes: ${listOf("Pondělí","Úterý","Středa","Čtvrtek","Pátek")[trainingDay]} · $plannedReps opakování × 3 série" else "Same program each training day. Today: Day ${trainingDay + 1} · $plannedReps reps × 3 sets", color = Color.White, fontSize = 11.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                (0..4).forEach { day ->
+                                    val todayReps = (level.base + dayPattern[day] - 8 + (trainingWeek - 1) - if (deload) 3 else 0).coerceIn(6,30)
+                                    val done = day < trainingDay
+                                    val today = day == trainingDay
+                                    Column(Modifier.weight(1f).background(if (done) Color(0xFF35523A) else if (today) Color(0xFF9BE15D) else Color(0xFF303A45), RoundedCornerShape(9.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(listOf("PO","ÚT","ST","ČT","PÁ")[day], color = if (today) Color.Black else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text("$todayReps", color = if (today) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (done) "✓" else if (today) "DNES" else "•", color = if (today) Color.Black else Color.LightGray, fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                            Text(if (cz) "SO–NE: regenerace. Po dokončení 5 tréninků se uzavře týden." else "SAT–SUN: recovery. Complete 5 workouts to finish the week.", color = Color(0xFFB8E88C), fontSize = 10.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                FilterChip(selected = level == Level.BEGINNER, onClick = { levelName = "BEGINNER"; prefs.edit().putString("level", "BEGINNER").apply() }, label = { Text(if (cz) "Začátečník" else "Beginner") })
+                                FilterChip(selected = level == Level.INTERMEDIATE, onClick = { levelName = "INTERMEDIATE"; prefs.edit().putString("level", "INTERMEDIATE").apply() }, label = { Text(if (cz) "Střední" else "Intermediate") })
+                                FilterChip(selected = level == Level.ADVANCED, onClick = { levelName = "ADVANCED"; prefs.edit().putString("level", "ADVANCED").apply() }, label = { Text(if (cz) "Pokročilý" else "Advanced") })
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -398,7 +425,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                             Column {
                                 Text(if (cz) routine.cz else routine.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text(
-                                    if (cz) "3 cviky · 3 série · ${level.base} opakování" else "3 exercises · 3 sets · ${level.base} reps",
+                                    if (cz) "3 cviky · 3 série · $reps opakování dnes" else "3 exercises · 3 sets · $reps reps today",
                                     color = Color.LightGray,
                                     fontSize = 10.sp
                                 )
@@ -432,7 +459,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                                 Column(Modifier.weight(1f)) {
                                     Text(if (cz) exercise.cz else exercise.en, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "${level.base} ${if (cz) "opakování" else "reps"}",
+                                        "$reps ${if (cz) "opakování" else "reps"}",
                                         color = Color.LightGray,
                                         fontSize = 10.sp
                                     )
