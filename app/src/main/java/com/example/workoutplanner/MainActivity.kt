@@ -102,6 +102,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     var calendarMonthText by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
     var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
+    var effortRating by rememberSaveable { mutableIntStateOf(3) }
     val trainingWeek = completedWorkouts / 5 + 1
     val trainingDay = completedWorkouts % 5
     val level = runCatching { Level.valueOf(levelName) }.getOrDefault(Level.BEGINNER)
@@ -683,12 +684,24 @@ private fun FitProgressionApp(timer: TimerUi) {
                     Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 64.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                     Text(if (cz) "TRÉNINK DOKONČEN!" else "WORKOUT COMPLETE!", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
                     Text("${if (cz) "Celkový čas" else "Total time"}: ${formatTime(timer.totalSeconds)}", color = Color.LightGray, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(if (cz) "Jak náročný byl dnešní trénink?" else "How hard was this workout?", color = Color.LightGray, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..5).forEach { rating ->
+                            FilterChip(
+                                selected = effortRating == rating,
+                                onClick = { effortRating = rating },
+                                modifier = Modifier.weight(1f),
+                                label = { Text("$rating", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+                            )
+                        }
+                    }
+                    Text(if (cz) "1 = lehký · 5 = velmi náročný" else "1 = easy · 5 = very hard", color = Color.Gray, fontSize = 9.sp)
                     Button(onClick = {
                         completedWorkouts++
                         val dateSet = (prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()).toMutableSet()
                         dateSet.add(java.time.LocalDate.now().toString())
                         val log = (prefs.getStringSet("session_log", emptySet()) ?: emptySet()).toMutableSet()
-                        log.add("${System.currentTimeMillis()}|$routineIndex|${level.name}|$reps|${timer.totalSeconds}")
+                        log.add("${System.currentTimeMillis()}|$routineIndex|${level.name}|$reps|${timer.totalSeconds}|$effortRating")
                         val secondsTotal = prefs.getInt("total_seconds", 0) + timer.totalSeconds
                         prefs.edit().putInt("completed", completedWorkouts).putStringSet("workout_dates", dateSet).putStringSet("session_log", log).putInt("total_seconds", secondsTotal).apply()
                         val finishedWeek = completedWorkouts % 5 == 0
