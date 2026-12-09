@@ -615,6 +615,22 @@ private fun FitProgressionApp(timer: TimerUi) {
                         Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) { Column(Modifier.padding(12.dp)) { Text("${totalWorkoutSeconds / 3600} h ${(totalWorkoutSeconds % 3600) / 60} min", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold); Text(if (cz) "Celkový čas" else "Total time", color = Color.LightGray, fontSize = 10.sp) } }
                         Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) { Column(Modifier.padding(12.dp)) { Text("$weeklyDone / 5", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold); Text(if (cz) "Tréninků za 7 dní" else "Workouts in 7 days", color = Color.LightGray, fontSize = 10.sp) } }
                     }
+                    Text(if (cz) "MĚSÍČNÍ REPORT · ${currentMonth.monthValue}/${currentMonth.year}" else "MONTHLY REPORT · ${currentMonth.monthValue}/${currentMonth.year}", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) {
+                            Column(Modifier.padding(11.dp)) {
+                                Text("${monthSessions.size}", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                Text(if (cz) "Tréninků tento měsíc" else "Workouts this month", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) {
+                            Column(Modifier.padding(11.dp)) {
+                                Text("${monthSeconds / 3600} h ${(monthSeconds % 3600) / 60} min", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text(if (cz) "Čas tento měsíc" else "Time this month", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                    Text(if (cz) "Průměrná náročnost: ${if (averageEffort == 0f) "zatím bez hodnocení" else String.format("%.1f / 5", averageEffort)}" else "Average effort: ${if (averageEffort == 0f) "not rated yet" else String.format("%.1f / 5", averageEffort)}", color = Color.LightGray, fontSize = 11.sp)
                     Text(if (cz) "Aktuální úroveň: ${level.cz}" else "Current level: ${level.en}", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(if (cz) "Týden $trainingWeek · cíl $reps opakování" else "Week $trainingWeek · target $reps reps", color = Color.LightGray, fontSize = 12.sp)
                     LinearProgressIndicator(progress = { (completedWorkouts % 5) / 5f }, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF9BE15D), trackColor = Color(0xFF35404A))
@@ -628,6 +644,16 @@ private fun FitProgressionApp(timer: TimerUi) {
                     }.sortedBy { it.first }
                     val bestReps = orderedSessions.maxOfOrNull { it.second } ?: 0
                     val recentReps = orderedSessions.takeLast(8)
+                    val currentMonth = java.time.YearMonth.now()
+                    val monthSessions = sessionLog.mapNotNull { entry ->
+                        val parts = entry.split("|")
+                        val stamp = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                        val date = java.time.Instant.ofEpochMilli(stamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                        if (java.time.YearMonth.from(date) == currentMonth) parts else null
+                    }
+                    val monthSeconds = monthSessions.sumOf { it.getOrNull(4)?.toIntOrNull() ?: 0 }
+                    val effortValues = sessionLog.mapNotNull { it.split("|").getOrNull(5)?.toIntOrNull() }
+                    val averageEffort = if (effortValues.isEmpty()) 0f else effortValues.average().toFloat()
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)), shape = RoundedCornerShape(15.dp)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(if (cz) "VÝVOJ VÝKONU" else "PERFORMANCE PROGRESS", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
