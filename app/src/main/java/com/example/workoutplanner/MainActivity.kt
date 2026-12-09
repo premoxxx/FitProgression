@@ -99,6 +99,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     var restSeconds by rememberSaveable { mutableIntStateOf(prefs.getInt("rest", 30).coerceIn(5, 180)) }
     var screen by rememberSaveable { mutableStateOf("HOME") }
     var showWeekReview by rememberSaveable { mutableStateOf(false) }
+    var calendarMonthText by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
     var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
     val trainingWeek = completedWorkouts / 5 + 1
@@ -388,6 +389,73 @@ private fun FitProgressionApp(timer: TimerUi) {
                             }
                         }
                     }
+                    val month = java.time.YearMonth.parse(calendarMonthText)
+                    val monthOffset = month.atDay(1).dayOfWeek.value - 1
+                    val calendarCells = (0 until (((monthOffset + month.lengthOfMonth() + 6) / 7) * 7)).map { cell ->
+                        if (cell < monthOffset || cell >= monthOffset + month.lengthOfMonth()) null
+                        else month.atDay(cell - monthOffset + 1)
+                    }
+                    val currentStreak = run {
+                        var cursor = java.time.LocalDate.now()
+                        var count = 0
+                        while (cursor.toString() in savedDates) {
+                            count++
+                            cursor = cursor.minusDays(1)
+                        }
+                        count
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)), shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text(if (cz) "KALENDÁŘ AKTIVITY" else "ACTIVITY CALENDAR", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(if (cz) "🔥 Série: $currentStreak dní" else "🔥 Streak: $currentStreak days", color = Color(0xFFB8E88C), fontSize = 10.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { calendarMonthText = month.minusMonths(1).toString() }, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("‹", color = Color.White, fontSize = 20.sp) }
+                                    Text("${month.monthValue}/${month.year}", color = Color.White, fontSize = 11.sp)
+                                    TextButton(onClick = { calendarMonthText = month.plusMonths(1).toString() }, contentPadding = PaddingValues(horizontal = 3.dp)) { Text("›", color = Color.White, fontSize = 20.sp) }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth()) {
+                                (if (cz) listOf("PO","ÚT","ST","ČT","PÁ","SO","NE") else listOf("MO","TU","WE","TH","FR","SA","SU")).forEach { day ->
+                                    Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.LightGray, fontSize = 9.sp)
+                                }
+                            }
+                            calendarCells.chunked(7).forEach { week ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    week.forEach { date ->
+                                        val done = date != null && date.toString() in savedDates
+                                        val isToday = date == java.time.LocalDate.now()
+                                        Box(
+                                            Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                                                .background(if (date == null) Color.Transparent else if (done) Color(0xFF9BE15D) else if (isToday) Color(0xFF354A2B) else Color(0xFF28313A), RoundedCornerShape(8.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (date != null) Text("${date.dayOfMonth}", color = if (done) Color.Black else Color.White, fontSize = 10.sp, fontWeight = if (isToday || done) FontWeight.Bold else FontWeight.Normal)
+                                        }
+                                    }
+                                }
+                            }
+                            Text(if (cz) "Zelená = splněný trénink · sobota a neděle = regenerace" else "Green = completed workout · Saturday and Sunday = recovery", color = Color.LightGray, fontSize = 9.sp)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A1B)), shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(if (cz) "TVÉ MILNÍKY" else "YOUR ACHIEVEMENTS", color = Color(0xFFB8E88C), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf(5, 10, 25, 50).forEach { goal ->
+                                    val unlocked = completedWorkouts >= goal
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(if (unlocked) "🏆" else "🔒", fontSize = 20.sp)
+                                        Text("$goal", color = if (unlocked) Color(0xFF9BE15D) else Color.Gray, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(if (cz) "tréninků" else "workouts", color = Color.LightGray, fontSize = 8.sp)
+                                    }
+                                }
+                            }
+                            Text(if (cz) "Další milník: ${listOf(5,10,25,50,100).firstOrNull { it > completedWorkouts } ?: 100} tréninků" else "Next milestone: ${listOf(5,10,25,50,100).firstOrNull { it > completedWorkouts } ?: 100} workouts", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                    }
                     Text(
                         if (cz) "Úroveň: ${level.cz}" else "Level: ${level.en}",
                         color = Color.LightGray,
@@ -549,6 +617,52 @@ private fun FitProgressionApp(timer: TimerUi) {
                     Text(if (cz) "Aktuální úroveň: ${level.cz}" else "Current level: ${level.en}", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(if (cz) "Týden $trainingWeek · cíl $reps opakování" else "Week $trainingWeek · target $reps reps", color = Color.LightGray, fontSize = 12.sp)
                     LinearProgressIndicator(progress = { (completedWorkouts % 5) / 5f }, modifier = Modifier.fillMaxWidth().height(8.dp), color = Color(0xFF9BE15D), trackColor = Color(0xFF35404A))
+                    val orderedSessions = sessionLog.toList().mapNotNull { entry ->
+                        val parts = entry.split("|")
+                        if (parts.size >= 5) {
+                            val timestamp = parts[0].toLongOrNull() ?: return@mapNotNull null
+                            val repsValue = parts[3].toIntOrNull() ?: return@mapNotNull null
+                            timestamp to repsValue
+                        } else null
+                    }.sortedBy { it.first }
+                    val bestReps = orderedSessions.maxOfOrNull { it.second } ?: 0
+                    val recentReps = orderedSessions.takeLast(8)
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171D22)), shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(if (cz) "VÝVOJ VÝKONU" else "PERFORMANCE PROGRESS", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text("$bestReps", color = Color(0xFF9BE15D), fontWeight = FontWeight.Black, fontSize = 25.sp)
+                                    Text(if (cz) "Nejvíce opakování v plánu" else "Highest planned reps", color = Color.LightGray, fontSize = 9.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("${recentReps.lastOrNull()?.second ?: 0}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                    Text(if (cz) "Poslední trénink" else "Latest workout", color = Color.LightGray, fontSize = 9.sp)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                                val chartMax = (recentReps.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+                                recentReps.forEach { point ->
+                                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                                        Text("${point.second}", color = Color.LightGray, fontSize = 8.sp)
+                                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                                            Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight((point.second.toFloat() / chartMax).coerceIn(0.08f, 1f)).background(Color(0xFF9BE15D), RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)))
+                                        }
+                                    }
+                                }
+                            }
+                            Text(if (cz) "Graf ukazuje předepsaná opakování v posledních trénincích." else "Chart shows planned reps in your latest workouts.", color = Color.LightGray, fontSize = 9.sp)
+                        }
+                    }
+                    Text(if (cz) "Osobní rekordy a cíle" else "Personal records & goals", color = Color.White, fontWeight = FontWeight.Bold)
+                    listOf(5, 10, 25, 50, 100).forEach { goal ->
+                        val unlocked = completedWorkouts >= goal
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF1B222A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (unlocked) "🏅" else "🔒", fontSize = 17.sp)
+                            Text(if (cz) "$goal dokončených tréninků" else "$goal completed workouts", color = if (unlocked) Color(0xFFB8E88C) else Color.LightGray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            if (unlocked) Text("✓", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Text(if (cz) "Poslední tréninky" else "Recent workouts", color = Color.White, fontWeight = FontWeight.Bold)
                     sessionLog.toList().sortedDescending().take(8).forEach { entry ->
                         val parts = entry.split("|")
