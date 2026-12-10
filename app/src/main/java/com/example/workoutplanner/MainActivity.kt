@@ -15,6 +15,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -103,6 +107,11 @@ private fun FitProgressionApp(timer: TimerUi) {
     var selectedExerciseIndex by rememberSaveable { mutableIntStateOf(0) }
     var completedWorkouts by rememberSaveable { mutableIntStateOf(prefs.getInt("completed", 0)) }
     var effortRating by rememberSaveable { mutableIntStateOf(3) }
+    var challengeRefresh by remember { mutableIntStateOf(0) }
+    var challengeExercise by rememberSaveable { mutableStateOf("KLIKY") }
+    var challengeCount by rememberSaveable { mutableStateOf("") }
+    var challengeEditing by remember { mutableStateOf<String?>(null) }
+    var challengeDialog by rememberSaveable { mutableStateOf(false) }
     val trainingWeek = completedWorkouts / 5 + 1
     val trainingDay = completedWorkouts % 5
     val level = runCatching { Level.valueOf(levelName) }.getOrDefault(Level.BEGINNER)
@@ -164,7 +173,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (screen != "HOME") {
@@ -246,6 +255,7 @@ private fun FitProgressionApp(timer: TimerUi) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         listOf(
                             Triple("▥", if (cz) "Statistiky" else "Stats", "STATS"),
+                            Triple("✦", if (cz) "Výzva" else "Challenge", "CHALLENGE"),
                             Triple("⚙", if (cz) "Nastavení" else "Settings", "SETTINGS"),
                             Triple("ⓘ", if (cz) "Info" else "Info", "INFO")
                         ).forEach { item ->
@@ -580,6 +590,156 @@ private fun FitProgressionApp(timer: TimerUi) {
                     Text(if (cz) exercise.cz else exercise.en, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     Text("${reps} ${if (cz) "opakování" else "reps"} · 3 ${if (cz) "série" else "sets"} · ${tempo}s", color = Color(0xFF9BE15D))
                     Button(onClick = { screen = "PROGRAM" }, modifier = Modifier.fillMaxWidth()) { Text(if (cz) "ZPĚT NA CVIKY" else "BACK TO EXERCISES") }
+
+                } else if (!activeWorkout && timer.stage != "DONE" && screen == "CHALLENGE") {
+                    val challengeNames = listOf("KLIKY", "DŘEPY", "SWING")
+                    val challengeLabels = if (cz) listOf("Kliky", "Dřepy", "Kettlebell swing") else listOf("Push-ups", "Squats", "Kettlebell swing")
+                    val challengeColors = listOf(Color(0xFF9BE15D), Color(0xFF55B8FF), Color(0xFFFFB45C))
+                    val rawEntries = remember(challengeRefresh) { (prefs.getStringSet("challenge_log", emptySet()) ?: emptySet()).toList() }
+                    val entries = rawEntries.mapNotNull { raw ->
+                        val p = raw.split("|")
+                        val stamp = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                        val exercise = p.getOrNull(1) ?: return@mapNotNull null
+                        val count = p.getOrNull(2)?.toIntOrNull() ?: return@mapNotNull null
+                        if (exercise !in challengeNames || count <= 0) null else Triple(stamp, exercise, count)
+                    }.sortedByDescending { it.first }
+                    val todayKey = java.time.LocalDate.now().toString()
+                    val todayEntries = entries.filter { java.time.Instant.ofEpochMilli(it.first).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == todayKey }
+                    val chartDays = (13 downTo 0).map { java.time.LocalDate.now().minusDays(it.toLong()) }
+                    TextButton(onClick = { screen = "HOME" }) { Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D)) }
+                    Text(if (cz) "VÝZVA · DENNÍ CVIČENÍ" else "CHALLENGE · DAILY EXERCISES", color = Color.White, fontWeight = FontWeight.Black, fontSize = 21.sp)
+                    Text(if (cz) "Zapisuj každou sérii během dne. Jeden cvik můžeš přidat opakovaně." else "Log every set during the day. Add the same exercise multiple times.", color = Color.LightGray, fontSize = 12.sp)
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(if (cz) "Přidat aktivitu" else "Add activity", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold)
+                            var expandedExercise by remember { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(onClick = { expandedExercise = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(challengeLabels[challengeNames.indexOf(challengeExercise).coerceAtLeast(0)])
+                                }
+                                DropdownMenu(expanded = expandedExercise, onDismissRequest = { expandedExercise = false }) {
+                                    challengeNames.forEachIndexed { index, key ->
+                                        DropdownMenuItem(text = { Text(challengeLabels[index]) }, onClick = { challengeExercise = key; expandedExercise = false })
+                                    }
+                                }
+                            }
+                            OutlinedTextField(value = challengeCount, onValueChange = { challengeCount = it.filter(Char::isDigit).take(5) }, modifier = Modifier.fillMaxWidth(), label = { Text(if (cz) "Počet opakování" else "Number of reps") }, singleLine = true)
+                            Button(onClick = {
+                                val count = challengeCount.toIntOrNull()
+                                if (count != null && count > 0) {
+                                    val updated = (prefs.getStringSet("challenge_log", emptySet()) ?: emptySet()).toMutableSet()
+                                    updated.add("${System.currentTimeMillis()}|$challengeExercise|$count")
+                                    prefs.edit().putStringSet("challenge_log", updated).apply()
+                                    challengeCount = ""
+                                    challengeRefresh++
+                                }
+                            }, modifier = Modifier.fillMaxWidth(), enabled = (challengeCount.toIntOrNull() ?: 0) > 0) { Text(if (cz) "ULOŽIT ZÁZNAM" else "SAVE ENTRY") }
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (cz) "DNEŠNÍ SOUČET" else "TODAY'S TOTAL", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold)
+                            challengeNames.forEachIndexed { index, key ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(challengeLabels[index], color = Color.White)
+                                    Text("${todayEntries.filter { it.second == key }.sumOf { it.third }}", color = challengeColors[index], fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (cz) "VÝVOJ ZA POSLEDNÍCH 14 DNÍ" else "LAST 14 DAYS", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold)
+                            Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                                val maxValue = challengeNames.maxOf { key ->
+                                    chartDays.maxOf { day -> entries.filter { it.second == key && java.time.Instant.ofEpochMilli(it.first).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }.sumOf { it.third } }
+                                }.coerceAtLeast(1)
+                                val left = 12f
+                                val top = 12f
+                                val w = size.width - 24f
+                                val h = size.height - 24f
+                                for (grid in 0..4) {
+                                    val y = top + h * grid / 4f
+                                    drawLine(Color(0xFF35404A), Offset(left, y), Offset(left + w, y), 1f)
+                                }
+                                challengeNames.forEachIndexed { seriesIndex, key ->
+                                    val values = chartDays.map { day -> entries.filter { it.second == key && java.time.Instant.ofEpochMilli(it.first).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }.sumOf { it.third } }
+                                    val path = Path()
+                                    values.forEachIndexed { index, value ->
+                                        val x = left + w * index / (values.size - 1).toFloat()
+                                        val y = top + h - value.toFloat() / maxValue * h
+                                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                    }
+                                    drawPath(path, challengeColors[seriesIndex], style = Stroke(width = 3.5f))
+                                    values.forEachIndexed { index, value ->
+                                        if (value > 0) drawCircle(challengeColors[seriesIndex], 4f, Offset(left + w * index / (values.size - 1).toFloat(), top + h - value.toFloat() / maxValue * h))
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                challengeNames.forEachIndexed { index, _ ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Box(Modifier.size(9.dp).background(challengeColors[index], RoundedCornerShape(50)))
+                                        Text(challengeLabels[index], color = Color.LightGray, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            Text(if (cz) "Každá barevná křivka ukazuje denní součet jednoho cviku." else "Each colored line shows the daily total for one exercise.", color = Color.Gray, fontSize = 10.sp)
+                        }
+                    }
+                    Text(if (cz) "Dnešní záznamy · lze upravit nebo smazat" else "Today's entries · edit or delete", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (todayEntries.isEmpty()) Text(if (cz) "Zatím tu dnes nic není." else "No entries today yet.", color = Color.LightGray, fontSize = 12.sp)
+                    todayEntries.forEach { entry ->
+                        val label = challengeLabels[challengeNames.indexOf(entry.second).coerceAtLeast(0)]
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A)), shape = RoundedCornerShape(12.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(entry.first))} · ${entry.third} ${if (cz) "opakování" else "reps"}", color = Color.LightGray, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = {
+                                    challengeEditing = "${entry.first}|${entry.second}|${entry.third}"
+                                    challengeExercise = entry.second
+                                    challengeCount = entry.third.toString()
+                                    challengeDialog = true
+                                }) { Text(if (cz) "UPRAVIT" else "EDIT", color = Color(0xFF9BE15D), fontSize = 10.sp) }
+                                TextButton(onClick = {
+                                    val updated = (prefs.getStringSet("challenge_log", emptySet()) ?: emptySet()).toMutableSet()
+                                    updated.remove("${entry.first}|${entry.second}|${entry.third}")
+                                    prefs.edit().putStringSet("challenge_log", updated).apply()
+                                    challengeRefresh++
+                                }) { Text(if (cz) "SMAZAT" else "DELETE", color = Color(0xFFFF8B80), fontSize = 10.sp) }
+                            }
+                        }
+                    }
+                    if (challengeDialog) {
+                        AlertDialog(
+                            onDismissRequest = { challengeDialog = false },
+                            title = { Text(if (cz) "Upravit záznam" else "Edit entry") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (cz) "Cvik: ${challengeLabels[challengeNames.indexOf(challengeExercise).coerceAtLeast(0)]}" else "Exercise: ${challengeLabels[challengeNames.indexOf(challengeExercise).coerceAtLeast(0)]}")
+                                    OutlinedTextField(value = challengeCount, onValueChange = { challengeCount = it.filter(Char::isDigit).take(5) }, label = { Text(if (cz) "Počet opakování" else "Reps") }, singleLine = true)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val count = challengeCount.toIntOrNull()
+                                    val old = challengeEditing
+                                    if (count != null && count > 0 && old != null) {
+                                        val updated = (prefs.getStringSet("challenge_log", emptySet()) ?: emptySet()).toMutableSet()
+                                        updated.remove(old)
+                                        val stamp = old.split("|")[0]
+                                        updated.add("$stamp|$challengeExercise|$count")
+                                        prefs.edit().putStringSet("challenge_log", updated).apply()
+                                        challengeRefresh++
+                                    }
+                                    challengeDialog = false
+                                }) { Text(if (cz) "ULOŽIT" else "SAVE") }
+                            },
+                            dismissButton = { TextButton(onClick = { challengeDialog = false }) { Text(if (cz) "ZRUŠIT" else "CANCEL") } }
+                        )
+                    }
 
                 } else if (!activeWorkout && timer.stage != "DONE" && screen == "SETTINGS") {
                     TextButton(onClick = { screen = "HOME" }) { Text("‹  ${if (cz) "Zpět" else "Back"}", color = Color(0xFF9BE15D)) }
