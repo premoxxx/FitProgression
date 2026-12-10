@@ -106,7 +106,7 @@ private fun FitProgressionApp(timer: TimerUi) {
     val trainingWeek = completedWorkouts / 5 + 1
     val trainingDay = completedWorkouts % 5
     val level = runCatching { Level.valueOf(levelName) }.getOrDefault(Level.BEGINNER)
-    val dayPattern = listOf(8, 9, 10, 9, 11)
+    val dayPattern = listOf(8, 9, 10, 9, 10)
     val deload = trainingWeek % 4 == 0
     val plannedReps = (level.base + dayPattern[trainingDay] - 8 + (trainingWeek - 1) - if (deload) 3 else 0).coerceIn(6, 30)
     val workoutDates = prefs.getStringSet("workout_dates", emptySet()) ?: emptySet()
@@ -116,29 +116,29 @@ private fun FitProgressionApp(timer: TimerUi) {
 
     val routines = remember {
         listOf(
-            Routine("Základní fitness", "Basic Fitness", listOf(
+            Routine("START · Základy", "START · Basics", listOf(
                 Exercise(R.drawable.exercise_squat, "Dřep", "Squat"),
-                Exercise(R.drawable.exercise_pushup, "Klik", "Push-up"),
-                Exercise(R.drawable.exercise_kb_deadlift, "Mrtvý tah s kettlebellem", "Kettlebell Deadlift")
-            )),
-            Routine("Nohy, prsa a záda", "Legs, Chest & Back", listOf(
-                Exercise(R.drawable.exercise_goblet_squat, "Goblet dřep", "Goblet Squat"),
                 Exercise(R.drawable.exercise_incline_pushup, "Klik o vyvýšenou oporu", "Incline Push-up"),
-                Exercise(R.drawable.exercise_band_row, "Přítahy gumy", "Resistance Band Row")
-            )),
-            Routine("Síla horní části těla", "Upper Body Strength", listOf(
-                Exercise(R.drawable.exercise_reverse_lunge, "Výpad vzad", "Reverse Lunge"),
-                Exercise(R.drawable.exercise_floor_press, "Tlak vleže s kettlebellem", "Kettlebell Floor Press"),
-                Exercise(R.drawable.exercise_band_pull_apart, "Rozpažování s gumou", "Band Pull-apart")
-            )),
-            Routine("Záda a střed těla", "Back & Core", listOf(
-                Exercise(R.drawable.exercise_squat, "Dřep", "Squat"),
-                Exercise(R.drawable.exercise_kb_row, "Přítah kettlebellu", "Kettlebell Row"),
                 Exercise(R.drawable.exercise_bird_dog, "Bird dog", "Bird Dog")
             )),
-            Routine("Funkční celé tělo", "Functional Full Body", listOf(
+            Routine("BODYWEIGHT · Vlastní váha", "BODYWEIGHT · Bodyweight", listOf(
+                Exercise(R.drawable.exercise_squat, "Dřep", "Squat"),
+                Exercise(R.drawable.exercise_pushup, "Klik", "Push-up"),
+                Exercise(R.drawable.exercise_reverse_lunge, "Výpad vzad", "Reverse Lunge")
+            )),
+            Routine("RESISTANCE · Odporové gumy", "RESISTANCE · Bands", listOf(
+                Exercise(R.drawable.exercise_band_row, "Přítahy gumy", "Resistance Band Row"),
+                Exercise(R.drawable.exercise_band_pull_apart, "Rozpažování s gumou", "Band Pull-apart"),
+                Exercise(R.drawable.exercise_band_press, "Tlaky gumy nad hlavu", "Band Overhead Press")
+            )),
+            Routine("KETTLEBELL · Síla", "KETTLEBELL · Strength", listOf(
+                Exercise(R.drawable.exercise_goblet_squat, "Goblet dřep", "Goblet Squat"),
+                Exercise(R.drawable.exercise_kb_deadlift, "Mrtvý tah s kettlebellem", "Kettlebell Deadlift"),
+                Exercise(R.drawable.exercise_kb_row, "Přítah kettlebellu", "Kettlebell Row")
+            )),
+            Routine("HYBRID · Celé tělo", "HYBRID · Full Body", listOf(
                 Exercise(R.drawable.exercise_glute_bridge, "Most", "Glute Bridge"),
-                Exercise(R.drawable.exercise_band_press, "Tlaky gumy nad hlavu", "Band Overhead Press"),
+                Exercise(R.drawable.exercise_floor_press, "Tlak vleže s kettlebellem", "Kettlebell Floor Press"),
                 Exercise(R.drawable.exercise_farmers_carry, "Farmářská chůze", "Farmer's Carry")
             ))
         )
@@ -636,6 +636,8 @@ private fun FitProgressionApp(timer: TimerUi) {
                     val monthSeconds = monthSessions.sumOf { it.getOrNull(4)?.toIntOrNull() ?: 0 }
                     val effortValues = sessionLog.mapNotNull { it.split("|").getOrNull(5)?.toIntOrNull() }
                     val averageEffort = if (effortValues.isEmpty()) 0f else effortValues.average().toFloat()
+                    val totalPlannedReps = sessionLog.sumOf { it.split("|").getOrNull(3)?.toIntOrNull()?.times(9) ?: 0 }
+                    val totalPlannedSets = sessionLog.size * 9
                     Text(if (cz) "MĚSÍČNÍ REPORT · ${currentMonth.monthValue}/${currentMonth.year}" else "MONTHLY REPORT · ${currentMonth.monthValue}/${currentMonth.year}", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) {
@@ -648,6 +650,20 @@ private fun FitProgressionApp(timer: TimerUi) {
                             Column(Modifier.padding(11.dp)) {
                                 Text("${monthSeconds / 3600} h ${(monthSeconds % 3600) / 60} min", color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 Text(if (cz) "Čas tento měsíc" else "Time this month", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) {
+                            Column(Modifier.padding(11.dp)) {
+                                Text(totalPlannedReps.toString(), color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                Text(if (cz) "Plánovaná opakování celkem" else "Total planned reps", color = Color.LightGray, fontSize = 9.sp)
+                            }
+                        }
+                        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222A))) {
+                            Column(Modifier.padding(11.dp)) {
+                                Text(totalPlannedSets.toString(), color = Color(0xFF9BE15D), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                Text(if (cz) "Plánované série celkem" else "Total planned sets", color = Color.LightGray, fontSize = 9.sp)
                             }
                         }
                     }
