@@ -32,25 +32,23 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Prepare persistent signing key
-        id: signing
+      - name: Prepare and validate persistent signing key
         shell: bash
         run: |
+          set -euo pipefail
           if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
-            echo "::warning::Signing secrets are missing. No installable APK was produced. Add the four ANDROID_* secrets from the signing setup package, then run this workflow again."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Missing signing secrets. Configure the existing FIT PROGRESSION signing key before building an update APK."
+            exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android-release.jks" >> "$GITHUB_ENV"
-          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fitprogression-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/fitprogression-release.jks" >> "$GITHUB_ENV"
+          keytool -list -keystore "$RUNNER_TEMP/fitprogression-release.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "Signing key and alias validated."
 
       - name: Build signed release APK
-        if: steps.signing.outputs.ready == 'true'
         run: gradle --no-daemon assembleRelease
 
       - name: Upload signed APK
-        if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: FitProgression-${{ github.run_number }}
